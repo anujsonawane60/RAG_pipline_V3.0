@@ -1,55 +1,75 @@
-python3 -m venv myenv
-myenv\Scripts\activate 
----------------------------------------------
+Scratch notes / cheat sheet
+===========================
 
-uvicorn main:app --reload      
---------------------------------------------
-for update git
+Setup
+-----
+python -m venv .venv
+.venv\Scripts\activate              # Windows
+source .venv/bin/activate           # macOS / Linux
+pip install -r requirements-dev.txt
 
+cp .env.example .env                # then fill in the 4 required values
+python -c "import secrets; print(secrets.token_urlsafe(48))"   # JWT_SECRET_KEY
+
+Run
+---
+uvicorn main:app --reload
+# http://127.0.0.1:8000/        UI
+# http://127.0.0.1:8000/docs    API docs
+# http://127.0.0.1:8000/health  dependency status
+
+Test
+----
+pytest -q                                   # 306 tests, no API keys needed
+pytest tests/test_retrieval.py -q           # just the retrieval logic
+ruff check app eval tests main.py
+
+Evaluate retrieval quality
+--------------------------
+python -m eval.run_eval --chatbot <id> --retrieval-only      # fast, nearly free
+python -m eval.run_eval --chatbot <id> --save eval/results/baseline.json
+python -m eval.run_eval --chatbot <id> --baseline eval/results/baseline.json
+
+# Ablate one technique to measure its contribution:
+HYBRID_SEARCH=false USE_RERANK=false python -m eval.run_eval --chatbot <id>
+
+# NOTE: chunking and CONTEXTUAL_RETRIEVAL only apply at INGEST time.
+# Re-upload the documents after changing them, or you measure the old index.
+
+Git
+---
 git add .
-git commit -m "comments"
+git commit -m "message"
 git push origin main
----------------------------------------------
-Docker :
 
-docker run -d --name rag-chatbot -p 8000:8000 --env-file .env -v rag_uploaded_files:/app/uploaded_files -v rag_chat_history:/app/chat_history -v rag_data:/app/data anujsonawane60/rag_chatbot:V2
-docker stop rag-chatbot
-docker start rag-chatbot
+Docker
+------
+docker compose up -d --build
+docker compose logs -f
+docker compose down          # add -v to also delete the data volume
 
+Models currently in use
+-----------------------
+Embeddings : cohere embed-english-v3.0  (1024 dims)
+             input_type="search_document" when indexing
+             input_type="search_query"    when querying  <- this distinction
+                                                            matters for quality
+Reranking  : cohere rerank-v3.5          <- biggest single quality lever
+Generation : cohere command-r-plus-08-2024  (default)
+             openai gpt-4o-mini
+             together meta-llama/Llama-3.3-70B-Instruct-Turbo
+Utility    : cohere command-r-08-2024
+             (query rewriting, retrieval grading, chunk contextualization —
+              frequent calls, so keep this one small and cheap)
 
+All model IDs are env vars; see .env.example. Nothing is hardcoded in the
+source any more, so there are no line numbers to chase here.
 
-----------------------------------------------
-
-
-So the specific embedding model you're using is:
-
-Model: embed-english-v3.0 from Cohere
-
-With different input types depending on the use case:
-search_document for the document chunks
-search_query for the user queries
-
---------------------------------------------
-Cohere Model's :
-
-c4ai-aya-expanse-32b
-c4ai-aya-expanse-8b
-command                   ---  we use this model(line ~ 550)
-command-light
-command-light-nightly
-command-nightly
-command-r
-command-r-08-2024
-command-r-plus
-command-r-plus-08-2024
-command-r7b-12-2024
-
---------------------------------------------------------------
-Together AI model's :
-Popular Serverless Endpoints
-
-meta-llama/Llama-3.3-70B-Instruct-Turbo
-meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo-128K
-deepseek-ai/DeepSeek-V3
-deepseek-ai/DeepSeek-R1                    -- currently used (line ~ 567)
-meta-llama/Meta-Llama-3.1-405B-Instruct-Turbo
+Where things live
+-----------------
+app/services/retrieval.py      the pipeline (condense -> fuse -> rerank -> grade)
+app/services/ingest.py         extract -> chunk -> contextualize -> embed -> index
+app/services/text_processor.py extraction + chunking
+app/services/sparse_index.py   BM25
+app/utils/paths.py             filename/username sanitization
+eval/                          the evaluation harness

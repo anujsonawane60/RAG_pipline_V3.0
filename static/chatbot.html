@@ -80,7 +80,50 @@
             border-bottom-left-radius: 5px;
             color: #333;
         }
-        
+
+        /* Citation chips and the source list beneath an answer. */
+        .citation-ref {
+            display: inline-block;
+            background: var(--primary-color, #4a6cf7);
+            color: #fff;
+            border-radius: 4px;
+            padding: 0 4px;
+            margin-left: 2px;
+            font-size: 0.68em;
+            font-weight: 600;
+            line-height: 1.5;
+            vertical-align: super;
+            cursor: help;
+        }
+
+        .citation-footer {
+            margin-top: 10px;
+            padding-top: 8px;
+            border-top: 1px solid #e9ecef;
+        }
+
+        .citation-label {
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #6c757d;
+            margin-bottom: 4px;
+        }
+
+        .citation-item {
+            font-size: 0.78rem;
+            color: #495057;
+            word-break: break-word;
+        }
+
+        #diagnosticsPanel {
+            font-size: 0.72rem;
+            color: #6c757d;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            min-height: 1rem;
+            padding: 2px 4px;
+        }
+
         .user-message {
             background: linear-gradient(135deg, var(--primary-color), #3a5ccc);
             color: white;
@@ -320,6 +363,9 @@
                                     <input class="form-check-input" type="checkbox" id="typingEffectToggle">
                                     <label class="form-check-label" for="typingEffectToggle">Enable typing effect</label>
                                 </div>
+                                <!-- Per-answer retrieval diagnostics: sources used,
+                                     top relevance score, latency, cost. -->
+                                <div id="diagnosticsPanel"></div>
                             </div>
                             <div class="file-upload mt-3">
                                 <h6><i class="fas fa-file-upload me-2"></i>Upload Document</h6>
@@ -384,6 +430,57 @@
             const div = document.createElement('div');
             div.appendChild(document.createTextNode(str));
             return div.innerHTML;
+        }
+
+        // Opaque per-browser session key. Sent with every question so the
+        // server can keep anonymous visitors' chat histories separate.
+        function getSessionId() {
+            let id = localStorage.getItem('rag_session_id');
+            if (!id) {
+                if (window.crypto && window.crypto.randomUUID) {
+                    id = window.crypto.randomUUID().replace(/-/g, '');
+                } else {
+                    id = Array.from({ length: 32 },
+                        () => Math.floor(Math.random() * 16).toString(16)).join('');
+                }
+                localStorage.setItem('rag_session_id', id);
+            }
+            return id;
+        }
+
+        // Surface what the retrieval pipeline actually did. Invaluable when
+        // an answer looks wrong and you need to know whether retrieval or
+        // generation was at fault.
+        function renderDiagnostics(diagnostics) {
+            const panel = document.getElementById('diagnosticsPanel');
+            if (!panel) return;
+
+            if (!diagnostics) {
+                panel.innerHTML = '';
+                return;
+            }
+
+            const parts = [];
+            if (diagnostics.cached) parts.push('cache hit');
+            if (diagnostics.abstained) parts.push('abstained');
+            if (typeof diagnostics.sources_used === 'number') {
+                parts.push(`${diagnostics.sources_used} source(s)`);
+            }
+            if (typeof diagnostics.top_score === 'number') {
+                parts.push(`top score ${diagnostics.top_score.toFixed(3)}`);
+            }
+            if (diagnostics.hybrid) parts.push('hybrid');
+            if (diagnostics.reranked) parts.push('reranked');
+            if (diagnostics.corrective_retries) {
+                parts.push(`${diagnostics.corrective_retries} retry`);
+            }
+            const total = diagnostics.timings_ms
+                ? Object.values(diagnostics.timings_ms).reduce((a, b) => a + b, 0)
+                : 0;
+            if (total) parts.push(`${Math.round(total)}ms`);
+            if (diagnostics.cost_usd) parts.push(`$${diagnostics.cost_usd.toFixed(5)}`);
+
+            panel.textContent = parts.join(' · ');
         }
 
         let currentChatbot = null;
@@ -663,9 +760,15 @@
                 const response = await fetchWithAuthRetry(`/chatbot/${currentChatbot}/ask`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ query: message, model: model })
+                    body: JSON.stringify({
+                        query: message,
+                        model: model,
+                        // Partitions chat history for anonymous visitors so one
+                        // person's conversation never becomes another's context.
+                        session_id: getSessionId()
+                    })
                 });
-                
+
                 let data = {};
                 if (response && response.ok) {
                     data = await response.json();
@@ -675,10 +778,10 @@
                 if (typingDiv.parentNode) {
                     typingDiv.parentNode.removeChild(typingDiv);
                 }
-                
+
                 if (response && response.ok) {
-                    // Add bot message with typing effect
-                    appendMessageWithTypingEffect('bot', data.response);
+                    appendMessageWithTypingEffect('bot', data.response, data.citations);
+                    renderDiagnostics(data.diagnostics);
                 } else {
                     throw new Error((data && data.detail) || "Error getting response");
                 }
@@ -693,10 +796,38 @@
             }
         }
 
+        // Only offer providers the server actually has keys for. The hardcoded
+        // list used to let you pick a provider that would 400 on first use.
+        async function loadProviders() {
+            const select = document.getElementById('modelSelect');
+            if (!select) return;
+            try {
+                const response = await fetch('/providers');
+                if (!response.ok) return;
+                const data = await response.json();
+                if (!data.providers || !data.providers.length) return;
+
+                const labels = { openai: 'OpenAI', cohere: 'Cohere', togetherai: 'TogetherAI' };
+                select.innerHTML = '';
+                data.providers.forEach(name => {
+                    const option = document.createElement('option');
+                    option.value = name;
+                    option.textContent = labels[name] || name;
+                    if (name === data.default) option.selected = true;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Could not load providers:', error);
+            }
+        }
+
         async function loadChatHistory(chatbotId) {
             try {
-                const response = await fetchWithAuthRetry(`/chatbot/${chatbotId}/history`);
-                
+                const sessionId = encodeURIComponent(getSessionId());
+                const response = await fetchWithAuthRetry(
+                    `/chatbot/${chatbotId}/history?session_id=${sessionId}`
+                );
+
                 if (!response || !response.ok) {
                     throw new Error(`Error loading chat history: ${response ? response.status : 'No response'}`);
                 }
@@ -718,7 +849,7 @@
 
                 data.history.forEach(entry => {
                     appendMessage('user', entry.query);
-                    appendMessage('bot', entry.answer);
+                    appendMessage('bot', entry.answer, entry.citations);
                 });
                 
                 // Scroll to bottom of chat
@@ -730,109 +861,130 @@
             }
         }
 
-        function appendMessage(type, content) {
-            const chatMessages = document.getElementById('chatMessages');
-            const messageDiv = document.createElement('div');
-            messageDiv.className = `chat-message ${type}-message`;
-            
-            // For bot messages, format the content to support markdown-like features
-            if (type === 'bot') {
-                // Simple formatting for bullet points and links
-                content = content
-                    .replace(/\n\n/g, '<br/><br/>')
-                    .replace(/\n/g, '<br/>')
-                    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-                    .replace(/\*(.*?)\*/g, '<em>$1</em>')
-                    .replace(/`(.*?)`/g, '<code>$1</code>');
-                
-                // Handle bullet lists
-                const bulletRegex = /(^|\n)[-*]\s+(.*?)(?=(\n[-*]|\n\n|$))/g;
-                if (content.match(bulletRegex)) {
-                    content = content.replace(bulletRegex, function(match, p1, p2) {
-                        return `${p1}<ul><li>${p2}</li></ul>`;
-                    });
-                    // Combine adjacent <ul> tags
-                    content = content.replace(/<\/ul>\s*<ul>/g, '');
-                }
-                
-                messageDiv.innerHTML = content;
-            } else {
-                messageDiv.textContent = content;
+        // Format model output for display.
+        //
+        // The content is escaped FIRST, then light markdown is applied to the
+        // escaped string. Model output is attacker-influenced -- it echoes
+        // uploaded documents -- so injecting it raw into innerHTML (as this
+        // page used to) is a stored-XSS vector: upload a file containing a
+        // <script> tag, ask about it, and the model repeats it back.
+        function formatBotContent(raw) {
+            let html = escapeHtml(raw == null ? '' : String(raw));
+
+            // Bullet lists, before newlines become <br/>.
+            const bulletRegex = /(^|\n)[-*]\s+(.*?)(?=(\n[-*]|\n\n|$))/g;
+            if (bulletRegex.test(html)) {
+                html = html.replace(bulletRegex, (m, p1, p2) => `${p1}<ul><li>${p2}</li></ul>`);
+                html = html.replace(/<\/ul>\s*<ul>/g, '');
             }
-            
-            chatMessages.appendChild(messageDiv);
-            chatMessages.scrollTop = chatMessages.scrollHeight;
-        }
-        
-        function appendMessageWithTypingEffect(type, content) {
-            const chatMessages = document.getElementById('chatMessages');
-            const messageDiv = document.createElement('div');
-            messageDiv.className = `chat-message ${type}-message`;
-            
-            // Format the content first (as in appendMessage)
-            let formattedContent = content
+
+            html = html
                 .replace(/\n\n/g, '<br/><br/>')
                 .replace(/\n/g, '<br/>')
                 .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
                 .replace(/\*(.*?)\*/g, '<em>$1</em>')
                 .replace(/`(.*?)`/g, '<code>$1</code>');
-            
-            // Handle bullet lists
-            const bulletRegex = /(^|\n)[-*]\s+(.*?)(?=(\n[-*]|\n\n|$))/g;
-            if (formattedContent.match(bulletRegex)) {
-                formattedContent = formattedContent.replace(bulletRegex, function(match, p1, p2) {
-                    return `${p1}<ul><li>${p2}</li></ul>`;
-                });
-                // Combine adjacent <ul> tags
-                formattedContent = formattedContent.replace(/<\/ul>\s*<ul>/g, '');
+
+            // Turn [1] citation markers into visible chips.
+            html = html.replace(
+                /\[(\d{1,2})\]/g,
+                '<sup class="citation-ref" title="See sources below">$1</sup>'
+            );
+
+            return html;
+        }
+
+        // Render the numbered sources backing an answer. Being able to check
+        // an answer against its source is the difference between a demo and
+        // something trustworthy.
+        function renderCitations(messageDiv, citations) {
+            if (!citations || !citations.length) return;
+
+            const footer = document.createElement('div');
+            footer.className = 'citation-footer';
+
+            const label = document.createElement('div');
+            label.className = 'citation-label';
+            label.textContent = 'Sources';
+            footer.appendChild(label);
+
+            citations.forEach(c => {
+                const item = document.createElement('div');
+                item.className = 'citation-item';
+                const score = (typeof c.score === 'number')
+                    ? ` · relevance ${c.score.toFixed(2)}`
+                    : '';
+                // textContent throughout: citation text comes from document
+                // filenames, which are user-supplied.
+                item.textContent = `[${c.number}] ${c.citation || c.source || 'unknown'}${score}`;
+                footer.appendChild(item);
+            });
+
+            messageDiv.appendChild(footer);
+        }
+
+        function appendMessage(type, content, citations) {
+            const chatMessages = document.getElementById('chatMessages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `chat-message ${type}-message`;
+
+            if (type === 'bot') {
+                const body = document.createElement('div');
+                body.innerHTML = formatBotContent(content);
+                messageDiv.appendChild(body);
+                renderCitations(messageDiv, citations);
+            } else {
+                messageDiv.textContent = content;
             }
-            
+
             chatMessages.appendChild(messageDiv);
-            
-            // Check if typing effect is enabled
-            const typingEffectEnabled = document.getElementById('typingEffectToggle').checked;
-            
-            // If typing effect is disabled, just show the message immediately
-            if (!typingEffectEnabled) {
-                messageDiv.innerHTML = formattedContent;
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function appendMessageWithTypingEffect(type, content, citations) {
+            const chatMessages = document.getElementById('chatMessages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `chat-message ${type}-message`;
+
+            const body = document.createElement('div');
+            messageDiv.appendChild(body);
+            chatMessages.appendChild(messageDiv);
+
+            const plainText = content == null ? '' : String(content);
+            const finalHtml = formatBotContent(plainText);
+
+            const toggle = document.getElementById('typingEffectToggle');
+            const typingEffectEnabled = toggle ? toggle.checked : false;
+
+            const finish = () => {
+                body.innerHTML = finalHtml;
+                renderCitations(messageDiv, citations);
                 chatMessages.scrollTop = chatMessages.scrollHeight;
+            };
+
+            if (!typingEffectEnabled || plainText.length < 100) {
+                finish();
                 return;
             }
-            
-            // Otherwise proceed with typing effect
-            const CHARS_PER_SECOND = 200;
-            
-            // Create a temporary div to get the raw text content for animation
-            const tempDiv = document.createElement('div');
-            tempDiv.innerHTML = formattedContent;
-            const textContent = tempDiv.textContent;
-            
+
+            // Animate over the PLAIN text, not the HTML. Slicing a partial
+            // HTML string can cut a tag in half, which produced broken markup
+            // mid-animation in the previous version.
             let i = 0;
-            messageDiv.innerHTML = ''; // Start empty
-            
             function typeWriter() {
-                if (i < formattedContent.length) {
-                    // Add a much larger chunk of characters at once
-                    const chunkSize = 20;
-                    const endIndex = Math.min(i + chunkSize, formattedContent.length);
-                    messageDiv.innerHTML = formattedContent.substring(0, endIndex);
-                    i = endIndex;
-                    chatMessages.scrollTop = chatMessages.scrollHeight;
-                    
-                    // Use requestAnimationFrame for smoother animation
-                    if (i < formattedContent.length) {
-                        requestAnimationFrame(typeWriter);
-                    }
+                const chunkSize = 20;
+                i = Math.min(i + chunkSize, plainText.length);
+                body.textContent = plainText.substring(0, i);
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+
+                if (i < plainText.length) {
+                    requestAnimationFrame(typeWriter);
+                } else {
+                    // Swap in the formatted version once the text is complete.
+                    finish();
                 }
             }
-            
-            // For short responses (less than 100 characters), just show them immediately
-            if (textContent.length < 100) {
-                messageDiv.innerHTML = formattedContent;
-                chatMessages.scrollTop = chatMessages.scrollHeight;
-            } else {
-                requestAnimationFrame(typeWriter);
-            }
+            requestAnimationFrame(typeWriter);
         }
 
         async function loadFiles(chatbotId) {
@@ -889,7 +1041,10 @@
         document.addEventListener('DOMContentLoaded', function() {
             // Setup authentication check
             initAuth();
-            
+
+            // Populate the provider dropdown from what the server supports.
+            loadProviders();
+
             // Setup other event listeners
             document.getElementById('messageInput').addEventListener('keypress', function(e) {
                 if (e.key === 'Enter') {

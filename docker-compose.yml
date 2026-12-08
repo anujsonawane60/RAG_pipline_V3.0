@@ -1,19 +1,33 @@
-version: '3.8'
-
 services:
   web:
     build: .
+    image: rag-chatbot:local
     ports:
-      - "8000:8000"
+      - "${PORT:-8000}:8000"
     volumes:
-      - uploaded_files:/app/uploaded_files
-      - chat_history:/app/chat_history
-      - data:/app/data
+      # One named volume: the chatbot registry, users, uploaded documents, and
+      # the local parent/BM25 indexes all live under /app/data.
+      - rag_data:/app/data
     env_file:
       - .env
-    restart: always
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import urllib.request,sys
+          sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5).status < 500 else 1)
+      interval: 30s
+      timeout: 10s
+      start_period: 20s
+      retries: 3
+    # Modest limits so a runaway ingest cannot starve the host.
+    deploy:
+      resources:
+        limits:
+          memory: 2G
 
 volumes:
-  uploaded_files:
-  chat_history:
-  data:
+  rag_data:

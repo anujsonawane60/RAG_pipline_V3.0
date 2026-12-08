@@ -1,57 +1,64 @@
 #!/bin/bash
+#
+# RAG Chatbot Docker runner.
+#
+# Note: this script no longer prints admin credentials. The previous version
+# echoed "password 'admin123'" to the terminal (and to any CI log that ran it),
+# which is exactly how a default credential ends up in a shell history file.
 
-# RAG Chatbot Docker Runner
-# This script helps run the RAG Chatbot Docker container with proper environment setup
+set -euo pipefail
 
-# Configuration - change this to match your Docker Hub image
-DOCKER_IMAGE="yourusername/rag-chatbot:latest"
+DOCKER_IMAGE="${DOCKER_IMAGE:-yourusername/rag-chatbot:latest}"
+CONTAINER_NAME="${CONTAINER_NAME:-rag-chatbot}"
+PORT="${PORT:-8000}"
 
-# Check if Docker is installed
 if ! command -v docker &> /dev/null; then
-    echo "Error: Docker is not installed. Please install Docker first."
+    echo "Error: Docker is not installed." >&2
     exit 1
 fi
 
-# Check if .env file exists
 if [ ! -f .env ]; then
-    echo "Creating sample .env file. Please edit it with your actual API keys."
-    cat > .env << EOL
-OPENAI_API_KEY=your_openai_key 
-COHERE_API_KEY=your_cohere_key 
-TOGETHERAI_API_KEY=your_togetherai_key 
-PINECONE_API_KEY=your_pinecone_key
-JWT_SECRET_KEY=your_jwt_secret_key
-EOL
-    echo ".env file created. Please edit it with your actual API keys, then run this script again."
+    echo "Error: no .env file found." >&2
+    echo "Copy .env.example to .env and fill in your keys:" >&2
+    echo "    cp .env.example .env" >&2
+    echo >&2
+    echo "Generate the two secrets with:" >&2
+    echo "    python -c \"import secrets; print(secrets.token_urlsafe(48))\"" >&2
     exit 1
 fi
 
-# Stop any existing container
-echo "Stopping any existing RAG Chatbot container..."
-docker rm -f rag-chatbot 2>/dev/null
+# Fail fast on the placeholder values rather than starting a container that
+# will refuse to boot (Config.validate_env_vars rejects them anyway).
+for required in COHERE_API_KEY PINECONE_API_KEY JWT_SECRET_KEY HOST_PASSWORD; do
+    if ! grep -qE "^${required}=.+" .env; then
+        echo "Error: ${required} is not set in .env" >&2
+        exit 1
+    fi
+    if grep -qE "^${required}=(your_|change_me|placeholder)" .env; then
+        echo "Error: ${required} still holds a placeholder value in .env" >&2
+        exit 1
+    fi
+done
 
-# Pull the latest image
-echo "Pulling the latest RAG Chatbot image..."
-docker pull $DOCKER_IMAGE
+echo "Stopping any existing container..."
+docker rm -f "$CONTAINER_NAME" 2>/dev/null || true
 
-# Run the container
-echo "Starting RAG Chatbot container..."
+echo "Pulling $DOCKER_IMAGE..."
+docker pull "$DOCKER_IMAGE"
+
+echo "Starting container..."
 docker run -d \
-  --name rag-chatbot \
-  -p 8000:8000 \
+  --name "$CONTAINER_NAME" \
+  -p "${PORT}:8000" \
   --env-file .env \
-  -v rag_uploaded_files:/app/uploaded_files \
-  -v rag_chat_history:/app/chat_history \
   -v rag_data:/app/data \
-  $DOCKER_IMAGE
+  "$DOCKER_IMAGE"
 
-# Check if container started successfully
-if [ $? -eq 0 ]; then
-    echo "RAG Chatbot started successfully!"
-    echo "Access the application at http://localhost:8000"
-    echo "Admin login: username 'host_admin', password 'admin123'"
-    echo "To view logs: docker logs rag-chatbot"
-    echo "To stop: docker stop rag-chatbot"
-else
-    echo "Failed to start RAG Chatbot container. Check for errors above."
-fi 
+echo
+echo "Started. App:     http://localhost:${PORT}"
+echo "         Health:  http://localhost:${PORT}/health"
+echo "         Logs:    docker logs -f ${CONTAINER_NAME}"
+echo "         Stop:    docker stop ${CONTAINER_NAME}"
+echo
+echo "Admin username is HOST_USERNAME from your .env; the password is the"
+echo "HOST_PASSWORD you set there."

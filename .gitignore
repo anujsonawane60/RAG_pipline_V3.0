@@ -97,3 +97,11 @@ desktop.ini
 # ========================
 node_modules/
 .qodo
+
+# ========================
+# Eval results & traces
+# ========================
+eval/results/
+eval/golden_set.json
+*.trace.jsonl
+.ruff_cache/

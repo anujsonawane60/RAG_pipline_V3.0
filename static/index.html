@@ -339,17 +339,23 @@
                 const response = await fetch(`/chatbot/${currentChatbotId}/ask`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ query: message, model: model })
+                    body: JSON.stringify({
+                        query: message,
+                        model: model,
+                        // Keeps this visitor's history out of the next
+                        // visitor's prompt context.
+                        session_id: getSessionId()
+                    })
                 });
-                
+
                 // Remove typing indicator
                 if (typingDiv.parentNode) {
                     typingDiv.parentNode.removeChild(typingDiv);
                 }
-                
+
                 if (response.ok) {
                     const data = await response.json();
-                    appendMessage('bot', data.response);
+                    appendMessage('bot', data.response, data.citations);
                 } else {
                     const errorData = await response.json();
                     appendMessage('bot', `Error: ${errorData.detail || 'Something went wrong'}`);
@@ -367,8 +373,29 @@
             }
         }
         
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.appendChild(document.createTextNode(str == null ? '' : String(str)));
+            return div.innerHTML;
+        }
+
+        // Opaque per-browser key so anonymous visitors get separate histories.
+        function getSessionId() {
+            let id = localStorage.getItem('rag_session_id');
+            if (!id) {
+                if (window.crypto && window.crypto.randomUUID) {
+                    id = window.crypto.randomUUID().replace(/-/g, '');
+                } else {
+                    id = Array.from({ length: 32 },
+                        () => Math.floor(Math.random() * 16).toString(16)).join('');
+                }
+                localStorage.setItem('rag_session_id', id);
+            }
+            return id;
+        }
+
         // Append a message to the chat
-        function appendMessage(type, content) {
+        function appendMessage(type, content, citations) {
             const chatMessages = document.getElementById('chatMessages');
             const messageDiv = document.createElement('div');
             messageDiv.className = `chat-message ${type}-message`;
@@ -376,7 +403,7 @@
             messageDiv.style.borderRadius = '10px';
             messageDiv.style.marginBottom = '10px';
             messageDiv.style.maxWidth = '70%';
-            
+
             if (type === 'user') {
                 messageDiv.style.backgroundColor = '#4e73df';
                 messageDiv.style.color = 'white';
@@ -385,30 +412,52 @@
                 messageDiv.style.backgroundColor = 'white';
                 messageDiv.style.border = '1px solid #e0e0e0';
             }
-            
-            // Format content for bot messages
+
             if (type === 'bot') {
-                content = content
+                // Escape BEFORE formatting. Model output echoes uploaded
+                // documents, so injecting it raw into innerHTML lets a crafted
+                // document run script in every visitor's browser -- and this
+                // page is the unauthenticated one.
+                let html = escapeHtml(content);
+
+                const bulletRegex = /(^|\n)[-*]\s+(.*?)(?=(\n[-*]|\n\n|$))/g;
+                if (bulletRegex.test(html)) {
+                    html = html.replace(bulletRegex, (m, p1, p2) => `${p1}<ul><li>${p2}</li></ul>`);
+                    html = html.replace(/<\/ul>\s*<ul>/g, '');
+                }
+
+                html = html
                     .replace(/\n\n/g, '<br/><br/>')
                     .replace(/\n/g, '<br/>')
                     .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
                     .replace(/\*(.*?)\*/g, '<em>$1</em>')
-                    .replace(/`(.*?)`/g, '<code>$1</code>');
-                
-                // Handle bullet lists
-                const bulletRegex = /(^|\n)[-*]\s+(.*?)(?=(\n[-*]|\n\n|$))/g;
-                if (content.match(bulletRegex)) {
-                    content = content.replace(bulletRegex, function(match, p1, p2) {
-                        return `${p1}<ul><li>${p2}</li></ul>`;
+                    .replace(/`(.*?)`/g, '<code>$1</code>')
+                    .replace(/\[(\d{1,2})\]/g, '<sup style="background:#4e73df;color:#fff;border-radius:3px;padding:0 3px;font-size:0.7em;">$1</sup>');
+
+                const body = document.createElement('div');
+                body.innerHTML = html;
+                messageDiv.appendChild(body);
+
+                if (citations && citations.length) {
+                    const footer = document.createElement('div');
+                    footer.style.cssText =
+                        'margin-top:8px;padding-top:6px;border-top:1px solid #e9ecef;font-size:0.75rem;color:#6c757d;';
+                    const label = document.createElement('div');
+                    label.textContent = 'Sources';
+                    label.style.cssText = 'text-transform:uppercase;font-size:0.68rem;margin-bottom:3px;';
+                    footer.appendChild(label);
+                    citations.forEach(c => {
+                        const item = document.createElement('div');
+                        // textContent: filenames are user-supplied.
+                        item.textContent = `[${c.number}] ${c.citation || c.source || 'unknown'}`;
+                        footer.appendChild(item);
                     });
-                    content = content.replace(/<\/ul>\s*<ul>/g, '');
+                    messageDiv.appendChild(footer);
                 }
-                
-                messageDiv.innerHTML = content;
             } else {
                 messageDiv.textContent = content;
             }
-            
+
             chatMessages.appendChild(messageDiv);
             chatMessages.scrollTop = chatMessages.scrollHeight;
         }

@@ -1,0 +1,52 @@
+[
+  {
+    "id": "q1",
+    "question": "What is the refund window for annual subscriptions?",
+    "expected_answer": "Annual subscriptions can be refunded within 30 days of purchase.",
+    "relevant_sources": ["terms_of_service.pdf"],
+    "answer_fragments": ["30 days"],
+    "tags": ["policy", "single-hop"]
+  },
+  {
+    "id": "q2",
+    "question": "Which error code is returned when the API rate limit is exceeded?",
+    "expected_answer": "HTTP 429.",
+    "relevant_sources": ["api_reference.pdf"],
+    "answer_fragments": ["429"],
+    "tags": ["exact-term", "single-hop"]
+  },
+  {
+    "id": "q3",
+    "question": "How did Q3 revenue compare to Q2?",
+    "expected_answer": "Q3 revenue was 4.2M, up from 3.8M in Q2.",
+    "relevant_sources": ["q2_report.docx", "q3_report.docx"],
+    "answer_fragments": ["4.2", "3.8"],
+    "tags": ["multi-hop", "comparison"]
+  },
+  {
+    "id": "q4",
+    "question": "What is the maximum file upload size?",
+    "expected_answer": "10 MB.",
+    "relevant_sources": ["api_reference.pdf"],
+    "answer_fragments": ["10", "MB"],
+    "tags": ["single-hop"]
+  },
+  {
+    "id": "q5",
+    "question": "Who is the current CEO of Microsoft?",
+    "expected_answer": "",
+    "relevant_sources": [],
+    "answer_fragments": [],
+    "should_abstain": true,
+    "tags": ["out-of-scope", "abstention"]
+  },
+  {
+    "id": "q6",
+    "question": "What is the SLA uptime commitment for enterprise customers?",
+    "expected_answer": "",
+    "relevant_sources": [],
+    "answer_fragments": [],
+    "should_abstain": true,
+    "tags": ["plausible-but-absent", "abstention"]
+  }
+]

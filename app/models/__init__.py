@@ -1,8 +1,29 @@
 from app.models.schemas import (
-    User,
-    UserInDB,
-    UserCreate,
+    AnswerResponse,
+    ChatbotCreate,
+    Citation,
+    QueryRequest,
+    RetrievalDiagnostics,
     Token,
     TokenData,
-    QueryRequest,
+    UploadResponse,
+    User,
+    UserCreate,
+    UserInDB,
+    VisibilityUpdate,
 )
+
+__all__ = [
+    "AnswerResponse",
+    "ChatbotCreate",
+    "Citation",
+    "QueryRequest",
+    "RetrievalDiagnostics",
+    "Token",
+    "TokenData",
+    "UploadResponse",
+    "User",
+    "UserCreate",
+    "UserInDB",
+    "VisibilityUpdate",
+]

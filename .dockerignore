@@ -16,6 +16,15 @@ __pycache__/
 *.py[cod]
 *$py.class
 .pytest_cache/
+.ruff_cache/
+.venv/
+
+# Tests, CI, and eval results are not needed in the runtime image
+tests/
+.github/
+eval/results/
+*.md
+!DOCKER_USAGE.md
 
 # Local development
 .vscode/
