@@ -147,12 +147,44 @@ app/
 ├── utils/
 │   ├── paths.py                Sanitization for anything touching the filesystem
 │   └── jsonstore.py            Atomic, lock-guarded JSON persistence
+static/
+├── index.html                  Landing page + public assistant chat
+├── auth.html                   Sign in / create account        -> /login
+├── chatbot.html                Workspace: assistants, docs, chat -> /chat
+├── admin.html                  Assistants, accounts, health    -> /admin
+├── css/app.css                 Design tokens + components (no framework)
+└── js/
+    ├── api.js                  API client, auth, SSE reader, answer formatter
+    ├── page-landing.js         Public assistant browsing and chat
+    ├── page-auth.js            Sign in / register
+    ├── page-chat.js            Workspace
+    └── page-admin.js           Admin dashboard
 eval/                           The evaluation harness
-tests/                          232 tests
+tests/                          The test suite
 ```
 
 Retrieval logic lives in `services/`, not in route handlers — which is what lets
 the eval harness exercise the real pipeline without a running server.
+
+### Web UI
+
+Four pages, served at `/`, `/login`, `/chat` and `/admin`, built on one shared
+stylesheet and one shared client module.
+
+There is no framework and no CDN: no Bootstrap, no icon font, no webfont. Every
+asset is served from `/static`, so the UI renders offline and adds no
+third-party request to a page load. Icons are inline SVG, injected from a small
+map in `api.js`. Dark is the default theme and the choice is remembered.
+
+Two details worth knowing before editing it:
+
+- `formatAnswer()` in `api.js` **escapes before it formats.** Model output can
+  echo an uploaded document, so reversing those two steps reintroduces the
+  stored-XSS bug listed under Security. Markdown links are restricted to
+  `http(s)` for the same reason.
+- `streamAsk()` parses SSE frames by hand off a `fetch` body reader, because
+  `EventSource` only issues GET requests and cannot send an `Authorization`
+  header.
 
 ---
 

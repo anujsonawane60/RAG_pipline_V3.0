@@ -653,5 +653,42 @@ class TestMiscEndpoints:
             f"/chatbot/{chatbot_id}/diagnostics", headers=bob
         ).status_code == 403
 
-    def test_index_page_served(self, client):
-        assert client.get("/").status_code == 200
+    @pytest.mark.parametrize(
+        "route",
+        ["/", "/login", "/chat", "/admin"],
+    )
+    def test_page_routes_served(self, client, route):
+        """Every page has a clean URL.
+
+        /login exists so the pages do not have to link at
+        /static/auth.html, which leaked the asset layout into the address bar.
+        """
+        response = client.get(route)
+        assert response.status_code == 200
+        assert "text/html" in response.headers["content-type"]
+
+    @pytest.mark.parametrize(
+        "asset",
+        [
+            "/static/css/app.css",
+            "/static/js/api.js",
+            "/static/js/page-landing.js",
+            "/static/js/page-auth.js",
+            "/static/js/page-chat.js",
+            "/static/js/page-admin.js",
+        ],
+    )
+    def test_front_end_assets_served(self, client, asset):
+        """The pages reference these by path; a rename must fail loudly."""
+        assert client.get(asset).status_code == 200
+
+    def test_pages_load_no_third_party_assets(self, client):
+        """The UI must stay self-contained.
+
+        An offline or air-gapped deployment should still render, and a CDN is
+        a third-party request on every page load.
+        """
+        for route in ("/", "/login", "/chat", "/admin"):
+            body = client.get(route).text.lower()
+            for marker in ("cdn.", "jsdelivr", "unpkg", "fonts.googleapis"):
+                assert marker not in body, f"{route} references {marker}"

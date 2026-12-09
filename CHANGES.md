@@ -1,5 +1,83 @@
 # Changelog
 
+## 4.1.0 — Front-end rebuild
+
+The four pages were Bootstrap 5 from a CDN, with each page carrying its own
+copy of the CSS and JavaScript inline. Shared logic had been pasted three
+times, so a fix to one page silently left the others behind. This replaces all
+of it.
+
+### No framework, no CDN
+
+Bootstrap, the icon font and the webfont are gone. In their place:
+
+- `static/css/app.css` — a token-driven design system: colour, spacing, radius
+  and type scales, then components (buttons, inputs, cards, tables, badges,
+  switches, modals, toasts, skeletons, empty states, the chat thread and the
+  three-pane app shell).
+- `static/js/api.js` — one client shared by every page: typed endpoint
+  wrappers, token storage, the SSE reader, the answer formatter, toasts and
+  dialogs.
+- One script per page: `page-landing.js`, `page-auth.js`, `page-chat.js`,
+  `page-admin.js`.
+
+Every asset is served from `/static`, so the UI renders offline and adds no
+third-party request to a page load. Icons are inline SVG injected from a map in
+`api.js`. Dark is the default theme, light is a toggle, and the choice is
+remembered. The theme is applied before first paint, so there is no flash of
+the wrong one.
+
+### Pages
+
+- **`/`** — landing page: what the pipeline does, the ten retrieval stages, and
+  a browser for public assistants that opens a real streaming chat without an
+  account.
+- **`/login`** — new clean route for `auth.html`. The pages used to link at
+  `/static/auth.html`, which put the asset layout in the address bar. Sign-in
+  and registration are one page, and registration signs you straight in.
+- **`/chat`** — a three-pane workspace: assistants, the conversation, and a
+  side panel with documents (drag-and-drop upload, per-file chunk and token
+  counts) and live retrieval diagnostics. Replaces the single long page.
+- **`/admin`** — KPIs, service health read from `/health`, assistant visibility
+  and deletion, and account enable/disable. A non-admin now sees clear notices
+  instead of a wall of 403 errors.
+
+### Behaviour the old UI did not have
+
+- **Streaming answers.** `/ask/stream` existed but no page called it; answers
+  appeared all at once after a long wait. `streamAsk()` now parses SSE frames
+  off a `fetch` body reader — `EventSource` cannot be used because it only
+  issues GET and cannot send an `Authorization` header — and tokens appear as
+  they arrive, with a stop button.
+- **Clickable citations.** A `[n]` marker is now a chip that scrolls to and
+  highlights the matching source row.
+- **Honest provider list.** The model dropdown is populated from `/providers`,
+  so an unconfigured provider is no longer offered and then rejected at
+  question time.
+- **Assistant deletion from the workspace**, not only from the admin page —
+  owners were always permitted to, but had no way to do it.
+- Shareable `/chat?bot=<id>` links, `Ctrl`/`Cmd`+`K` to focus the composer,
+  a mobile drawer layout, `prefers-reduced-motion` support, and a print
+  stylesheet that keeps the transcript and drops the furniture.
+
+### The XSS fix is preserved, and tested
+
+`formatAnswer()` still escapes **before** it formats; reversing those two steps
+reintroduces the stored-XSS bug from 4.0.0, which is noted in the source and in
+the README. Markdown links are restricted to `http(s)`, so a `javascript:` URL
+renders as inert text. Fenced code is parked behind `NUL` placeholders while
+markdown is applied, and `escapeHtml()` strips `NUL` from input first so the
+placeholders cannot be forged from a document.
+
+Verified against 20 payloads — `<script>`, `<img onerror>`, `<svg onload>`,
+`javascript:` links, markup nested inside bold, headings, lists and code
+fences, and forged placeholders — by parsing the generated HTML and checking
+every live tag against a whitelist. All inert, with markdown and citation chips
+still rendering. 11 new tests in `tests/test_api.py` cover the four page routes,
+the six front-end assets, and the absence of any CDN reference.
+
+---
+
 ## 4.0.0 — Retrieval rewrite, security fixes, evaluation harness
 
 The previous version was a well-structured CRUD app around a textbook-naive

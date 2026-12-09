@@ -129,6 +129,16 @@ async def chat_page():
     return _serve_html("chatbot.html")
 
 
+@app.get("/login", response_class=HTMLResponse)
+async def login_page():
+    """Clean URL for the sign-in page.
+
+    The pages used to link straight at /static/auth.html, which leaks the
+    asset layout into the address bar and breaks if the mount ever moves.
+    """
+    return _serve_html("auth.html")
+
+
 @app.get("/health")
 async def health():
     """Liveness plus dependency status, for container orchestration."""

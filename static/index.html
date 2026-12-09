@@ -1,466 +1,427 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>RAG Chatbot Platform</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        .hero-section {
-            background: linear-gradient(135deg, #4e73df 0%, #224abe 100%);
-            color: white;
-            padding: 80px 0;
-            margin-bottom: 40px;
-        }
-        
-        .feature-card {
-            border-radius: 10px;
-            transition: transform 0.3s;
-            margin-bottom: 20px;
-            box-shadow: 0 0.15rem 1.75rem 0 rgba(58, 59, 69, 0.15);
-        }
-        
-        .feature-card:hover {
-            transform: translateY(-5px);
-        }
-        
-        .feature-icon {
-            font-size: 2.5rem;
-            margin-bottom: 1rem;
-            color: #4e73df;
-        }
-        
-        .public-chatbot-card {
-            border-radius: 12px;
-            transition: all 0.3s ease;
-            margin-bottom: 20px;
-            border: none;
-            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
-        }
-        
-        .public-chatbot-card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 8px 16px rgba(0,0,0,0.1);
-        }
-        
-        .public-chatbot-header {
-            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
-            padding: 15px;
-            border-top-left-radius: 12px;
-            border-top-right-radius: 12px;
-        }
-        
-        .chatbot-icon {
-            font-size: 2rem;
-            color: #4e73df;
-            margin-bottom: 10px;
-        }
-    </style>
-</head>
-<body>
-    <!-- Navigation -->
-    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
-        <div class="container">
-            <a class="navbar-brand" href="/">RAG Chatbot Platform</a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav ms-auto">
-                    <li class="nav-item">
-                        <a class="nav-link active" href="/">Home</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="/static/chatbot.html">Dashboard</a>
-                    </li>
-                    <li class="nav-item" id="loginLink">
-                        <a class="nav-link" href="/static/auth.html">Login</a>
-                    </li>
-                    <li class="nav-item d-none" id="logoutLink">
-                        <a class="nav-link" href="#" id="logoutBtn">Logout</a>
-                    </li>
-                </ul>
-            </div>
-        </div>
-    </nav>
-
-    <!-- Hero Section -->
-    <section class="hero-section">
-        <div class="container text-center">
-            <h1 class="display-4">Welcome to RAG Chatbot Platform</h1>
-            <p class="lead">Create custom chatbots trained on your own documents using Retrieval-Augmented Generation</p>
-            <a href="/static/chatbot.html" class="btn btn-light btn-lg mt-3">
-                <i class="fas fa-robot me-2"></i>Get Started
-            </a>
-        </div>
-    </section>
-
-    <!-- Public Chatbots Section -->
-    <section class="container mb-5">
-        <h2 class="text-center mb-4">
-            <i class="fas fa-globe me-2"></i>Public Chatbots
-        </h2>
-        <div class="row" id="publicChatbots">
-            <div class="col-12 text-center">
-                <div class="spinner-border text-primary" role="status">
-                    <span class="visually-hidden">Loading...</span>
-                </div>
-                <p class="text-muted mt-2">Loading public chatbots...</p>
-            </div>
-        </div>
-    </section>
-
-    <!-- Features Section -->
-    <section class="container mb-5">
-        <h2 class="text-center mb-4">Key Features</h2>
-        <div class="row">
-            <div class="col-md-4">
-                <div class="card feature-card h-100">
-                    <div class="card-body text-center">
-                        <div class="feature-icon">
-                            <i class="fas fa-robot"></i>
-                        </div>
-                        <h4>Custom Chatbots</h4>
-                        <p class="text-muted">Create chatbots trained on your specific documents and data sources.</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="card feature-card h-100">
-                    <div class="card-body text-center">
-                        <div class="feature-icon">
-                            <i class="fas fa-file-upload"></i>
-                        </div>
-                        <h4>Document Upload</h4>
-                        <p class="text-muted">Upload PDFs, Word documents, and text files to train your chatbot.</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="card feature-card h-100">
-                    <div class="card-body text-center">
-                        <div class="feature-icon">
-                            <i class="fas fa-brain"></i>
-                        </div>
-                        <h4>Advanced AI Models</h4>
-                        <p class="text-muted">Choose from OpenAI, Cohere, and other LLM providers for your chatbot.</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Public Chatbot Access Modal -->
-    <div class="modal fade" id="publicChatbotModal" tabindex="-1">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="chatbotModalTitle"><i class="fas fa-robot me-2"></i>Chatbot</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="chat-container mb-3" style="height: 300px; overflow-y: auto; background-color: #f8f9fa; padding: 15px; border-radius: 8px;" id="chatMessages">
-                        <!-- Chat messages will appear here -->
-                        <div class="text-center p-3 text-muted">
-                            <i class="fas fa-robot fa-3x mb-3"></i>
-                            <p>Start a conversation with this chatbot!</p>
-                        </div>
-                    </div>
-                    <div class="input-group mb-3">
-                        <select class="form-select" id="modelSelect" style="max-width: 150px;">
-                            <option value="openai">OpenAI</option>
-                            <option value="cohere">Cohere</option>
-                            <option value="togetherai">TogetherAI</option>
-                        </select>
-                        <input type="text" class="form-control" id="messageInput" placeholder="Type your message...">
-                        <button class="btn btn-primary" id="sendMessageBtn">
-                            <i class="fas fa-paper-plane me-1"></i> Send
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RAG Pipeline — grounded answers with citations</title>
+    <meta
+      name="description"
+      content="A retrieval-augmented generation pipeline with hybrid search, cross-encoder reranking, inline citations and measured evaluation."
+    />
+    <link rel="stylesheet" href="/static/css/app.css" />
     <script>
-        // Utility: escape HTML to prevent XSS
-        function escapeHtml(str) {
-            const div = document.createElement('div');
-            div.appendChild(document.createTextNode(str));
-            return div.innerHTML;
+      // Set the theme before first paint, otherwise a dark-mode user sees a
+      // white flash while app.js loads.
+      (function () {
+        try {
+          var saved = localStorage.getItem('rag_theme');
+          var mode =
+            saved === 'light' || saved === 'dark'
+              ? saved
+              : window.matchMedia('(prefers-color-scheme: light)').matches
+              ? 'light'
+              : 'dark';
+          document.documentElement.dataset.theme = mode;
+        } catch (e) {
+          /* private mode: fall through to the dark default */
         }
-
-        // Current public chatbot ID
-        let currentChatbotId = null;
-        const chatbotModal = new bootstrap.Modal(document.getElementById('publicChatbotModal'));
-        
-        // Check if user is logged in
-        document.addEventListener('DOMContentLoaded', function() {
-            const token = localStorage.getItem('token');
-            
-            if (token) {
-                document.getElementById('loginLink').classList.add('d-none');
-                document.getElementById('logoutLink').classList.remove('d-none');
-            } else {
-                document.getElementById('loginLink').classList.remove('d-none');
-                document.getElementById('logoutLink').classList.add('d-none');
-            }
-            
-            // Load public chatbots
-            loadPublicChatbots();
-            
-            // Setup logout button
-            document.getElementById('logoutBtn').addEventListener('click', function(e) {
-                e.preventDefault();
-                localStorage.removeItem('token');
-                localStorage.removeItem('token_type');
-                localStorage.removeItem('username');
-                window.location.reload();
-            });
-            
-            // Setup send message button
-            document.getElementById('sendMessageBtn').addEventListener('click', sendMessage);
-            document.getElementById('messageInput').addEventListener('keypress', function(e) {
-                if (e.key === 'Enter') {
-                    sendMessage();
-                }
-            });
-        });
-        
-        // Load public chatbots
-        async function loadPublicChatbots() {
-            try {
-                const response = await fetch('/public-chatbots');
-                const data = await response.json();
-                
-                const chatbotsContainer = document.getElementById('publicChatbots');
-                chatbotsContainer.innerHTML = '';
-                
-                if (!data.chatbots || data.chatbots.length === 0) {
-                    chatbotsContainer.innerHTML = `
-                        <div class="col-12 text-center">
-                            <p class="text-muted">No public chatbots available at the moment.</p>
-                        </div>
-                    `;
-                    return;
-                }
-                
-                // Display public chatbots
-                data.chatbots.forEach(chatbot => {
-                    const col = document.createElement('div');
-                    col.className = 'col-md-4';
-                    
-                    col.innerHTML = `
-                        <div class="card public-chatbot-card">
-                            <div class="public-chatbot-header">
-                                <h5 class="mb-0">${escapeHtml(chatbot.name)}</h5>
-                            </div>
-                            <div class="card-body text-center">
-                                <div class="chatbot-icon">
-                                    <i class="fas fa-robot"></i>
-                                </div>
-                                <p class="text-muted">Created by: ${escapeHtml(chatbot.user_id || 'Admin')}</p>
-                                <button class="btn btn-primary chat-btn" data-id="${escapeHtml(chatbot.id)}" data-name="${escapeHtml(chatbot.name)}">
-                                    <i class="fas fa-comments me-1"></i> Chat Now
-                                </button>
-                            </div>
-                        </div>
-                    `;
-                    
-                    chatbotsContainer.appendChild(col);
-                });
-                
-                // Add event listeners to chat buttons
-                document.querySelectorAll('.chat-btn').forEach(btn => {
-                    btn.addEventListener('click', function() {
-                        const chatbotId = this.getAttribute('data-id');
-                        const chatbotName = this.getAttribute('data-name');
-                        openChatModal(chatbotId, chatbotName);
-                    });
-                });
-            } catch (error) {
-                console.error('Error loading public chatbots:', error);
-                document.getElementById('publicChatbots').innerHTML = `
-                    <div class="col-12 text-center">
-                        <p class="text-danger">Error loading public chatbots. Please try again later.</p>
-                    </div>
-                `;
-            }
-        }
-        
-        // Open chat modal for a public chatbot
-        function openChatModal(chatbotId, chatbotName) {
-            currentChatbotId = chatbotId;
-            document.getElementById('chatbotModalTitle').innerHTML = `<i class="fas fa-robot me-2"></i>${escapeHtml(chatbotName)}`;
-            document.getElementById('chatMessages').innerHTML = `
-                <div class="text-center p-3 text-muted">
-                    <i class="fas fa-robot fa-3x mb-3"></i>
-                    <p>Start a conversation with ${escapeHtml(chatbotName)}!</p>
-                </div>
-            `;
-            document.getElementById('messageInput').value = '';
-            chatbotModal.show();
-        }
-        
-        // Send message to chatbot
-        async function sendMessage() {
-            if (!currentChatbotId) {
-                alert('No chatbot selected');
-                return;
-            }
-            
-            const messageInput = document.getElementById('messageInput');
-            const message = messageInput.value.trim();
-            const model = document.getElementById('modelSelect').value;
-            
-            if (!message) return;
-            
-            try {
-                // Add user message to chat
-                appendMessage('user', message);
-                messageInput.value = '';
-                
-                // Show typing indicator
-                const chatMessages = document.getElementById('chatMessages');
-                const typingDiv = document.createElement('div');
-                typingDiv.className = 'chat-message bot-typing';
-                typingDiv.style.backgroundColor = '#f0f0f0';
-                typingDiv.style.padding = '10px 15px';
-                typingDiv.style.borderRadius = '10px';
-                typingDiv.style.marginBottom = '10px';
-                typingDiv.style.width = 'fit-content';
-                typingDiv.innerHTML = '<div class="typing-indicator"><span></span><span></span><span></span></div>';
-                chatMessages.appendChild(typingDiv);
-                chatMessages.scrollTop = chatMessages.scrollHeight;
-                
-                // Send request to server
-                const response = await fetch(`/chatbot/${currentChatbotId}/ask`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        query: message,
-                        model: model,
-                        // Keeps this visitor's history out of the next
-                        // visitor's prompt context.
-                        session_id: getSessionId()
-                    })
-                });
-
-                // Remove typing indicator
-                if (typingDiv.parentNode) {
-                    typingDiv.parentNode.removeChild(typingDiv);
-                }
-
-                if (response.ok) {
-                    const data = await response.json();
-                    appendMessage('bot', data.response, data.citations);
-                } else {
-                    const errorData = await response.json();
-                    appendMessage('bot', `Error: ${errorData.detail || 'Something went wrong'}`);
-                }
-            } catch (error) {
-                console.error('Error sending message:', error);
-                
-                // Remove typing indicator if it's still there
-                const typingDiv = document.querySelector('.bot-typing');
-                if (typingDiv && typingDiv.parentNode) {
-                    typingDiv.parentNode.removeChild(typingDiv);
-                }
-                
-                appendMessage('bot', 'Sorry, there was an error processing your request.');
-            }
-        }
-        
-        function escapeHtml(str) {
-            const div = document.createElement('div');
-            div.appendChild(document.createTextNode(str == null ? '' : String(str)));
-            return div.innerHTML;
-        }
-
-        // Opaque per-browser key so anonymous visitors get separate histories.
-        function getSessionId() {
-            let id = localStorage.getItem('rag_session_id');
-            if (!id) {
-                if (window.crypto && window.crypto.randomUUID) {
-                    id = window.crypto.randomUUID().replace(/-/g, '');
-                } else {
-                    id = Array.from({ length: 32 },
-                        () => Math.floor(Math.random() * 16).toString(16)).join('');
-                }
-                localStorage.setItem('rag_session_id', id);
-            }
-            return id;
-        }
-
-        // Append a message to the chat
-        function appendMessage(type, content, citations) {
-            const chatMessages = document.getElementById('chatMessages');
-            const messageDiv = document.createElement('div');
-            messageDiv.className = `chat-message ${type}-message`;
-            messageDiv.style.padding = '10px 15px';
-            messageDiv.style.borderRadius = '10px';
-            messageDiv.style.marginBottom = '10px';
-            messageDiv.style.maxWidth = '70%';
-
-            if (type === 'user') {
-                messageDiv.style.backgroundColor = '#4e73df';
-                messageDiv.style.color = 'white';
-                messageDiv.style.marginLeft = 'auto';
-            } else {
-                messageDiv.style.backgroundColor = 'white';
-                messageDiv.style.border = '1px solid #e0e0e0';
-            }
-
-            if (type === 'bot') {
-                // Escape BEFORE formatting. Model output echoes uploaded
-                // documents, so injecting it raw into innerHTML lets a crafted
-                // document run script in every visitor's browser -- and this
-                // page is the unauthenticated one.
-                let html = escapeHtml(content);
-
-                const bulletRegex = /(^|\n)[-*]\s+(.*?)(?=(\n[-*]|\n\n|$))/g;
-                if (bulletRegex.test(html)) {
-                    html = html.replace(bulletRegex, (m, p1, p2) => `${p1}<ul><li>${p2}</li></ul>`);
-                    html = html.replace(/<\/ul>\s*<ul>/g, '');
-                }
-
-                html = html
-                    .replace(/\n\n/g, '<br/><br/>')
-                    .replace(/\n/g, '<br/>')
-                    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-                    .replace(/\*(.*?)\*/g, '<em>$1</em>')
-                    .replace(/`(.*?)`/g, '<code>$1</code>')
-                    .replace(/\[(\d{1,2})\]/g, '<sup style="background:#4e73df;color:#fff;border-radius:3px;padding:0 3px;font-size:0.7em;">$1</sup>');
-
-                const body = document.createElement('div');
-                body.innerHTML = html;
-                messageDiv.appendChild(body);
-
-                if (citations && citations.length) {
-                    const footer = document.createElement('div');
-                    footer.style.cssText =
-                        'margin-top:8px;padding-top:6px;border-top:1px solid #e9ecef;font-size:0.75rem;color:#6c757d;';
-                    const label = document.createElement('div');
-                    label.textContent = 'Sources';
-                    label.style.cssText = 'text-transform:uppercase;font-size:0.68rem;margin-bottom:3px;';
-                    footer.appendChild(label);
-                    citations.forEach(c => {
-                        const item = document.createElement('div');
-                        // textContent: filenames are user-supplied.
-                        item.textContent = `[${c.number}] ${c.citation || c.source || 'unknown'}`;
-                        footer.appendChild(item);
-                    });
-                    messageDiv.appendChild(footer);
-                }
-            } else {
-                messageDiv.textContent = content;
-            }
-
-            chatMessages.appendChild(messageDiv);
-            chatMessages.scrollTop = chatMessages.scrollHeight;
-        }
+      })();
     </script>
-</body>
+  </head>
+
+  <body>
+    <!-- ------------------------------------------------------------ header -->
+    <header class="header">
+      <a class="brand" href="/">
+        <span class="brand-mark"><i data-icon="layers" class="icon"></i></span>
+        RAG&nbsp;Pipeline
+      </a>
+
+      <nav class="row gap-1 grow hide-sm" aria-label="Sections">
+        <a class="nav-link" href="#capabilities">Capabilities</a>
+        <a class="nav-link" href="#pipeline">Pipeline</a>
+        <a class="nav-link" href="#assistants">Public assistants</a>
+      </nav>
+      <span class="grow only-sm"></span>
+
+      <button
+        class="btn btn-ghost btn-icon"
+        data-theme-toggle
+        title="Toggle theme"
+        aria-label="Toggle colour theme"
+      >
+        <span data-theme-icon></span>
+      </button>
+
+      <!-- Swapped by initChrome() depending on whether a token is stored.
+           The signed-in variant starts hidden so a visitor never sees both. -->
+      <a class="btn btn-secondary" href="/login" data-authed="false">Sign in</a>
+      <a class="btn btn-primary hidden" href="/chat" data-authed="true">
+        Open workspace
+        <i data-icon="arrowRight" class="icon icon-sm"></i>
+      </a>
+    </header>
+
+    <!-- -------------------------------------------------------------- hero -->
+    <section class="hero">
+      <div class="container">
+        <span class="pill">
+          <span class="dot dot-pulse" style="color: var(--success)"></span>
+          Hybrid retrieval · reranking · citations
+        </span>
+
+        <h1>
+          Answers your documents<br />
+          can actually <span class="gradient-text">back up</span>
+        </h1>
+
+        <p class="lede">
+          Upload your PDFs, Word files and notes. Ask in plain language. Every
+          answer arrives with inline citations pointing at the exact passage it
+          came from — and when the documents genuinely do not contain the
+          answer, the pipeline says so instead of inventing one.
+        </p>
+
+        <div class="row gap-3 wrap" style="justify-content: center">
+          <a class="btn btn-primary btn-lg" href="/login?register=true">
+            Create an account
+            <i data-icon="arrowRight" class="icon icon-sm"></i>
+          </a>
+          <a class="btn btn-secondary btn-lg" href="#assistants">
+            <i data-icon="chat" class="icon icon-sm"></i>
+            Try a public assistant
+          </a>
+        </div>
+
+        <!-- Static illustration of a real exchange. Not interactive: the live
+             version is one click away in the assistants section below. -->
+        <div
+          class="card"
+          style="
+            max-width: 660px;
+            margin: 46px auto 0;
+            text-align: left;
+            box-shadow: var(--shadow-lg);
+            overflow: hidden;
+          "
+        >
+          <div
+            class="row gap-2"
+            style="
+              padding: 10px 14px;
+              border-bottom: 1px solid var(--border);
+              background: var(--surface-2);
+            "
+          >
+            <span class="dot" style="color: #f05252"></span>
+            <span class="dot" style="color: #f59e0b"></span>
+            <span class="dot" style="color: #22c55e"></span>
+            <span class="subtle" style="font-size: var(--fs-xs); margin-left: 6px">
+              handbook-assistant
+            </span>
+          </div>
+
+          <div class="stack gap-5" style="padding: 20px">
+            <div class="msg msg-user">
+              <div class="msg-avatar"><i data-icon="user" class="icon icon-sm"></i></div>
+              <div class="msg-content">
+                <div class="msg-role">You</div>
+                <div class="msg-body">
+                  How many days of carry-over leave are allowed?
+                </div>
+              </div>
+            </div>
+
+            <div class="msg msg-bot">
+              <div class="msg-avatar"><i data-icon="sparkles" class="icon icon-sm"></i></div>
+              <div class="msg-content">
+                <div class="msg-role">Assistant</div>
+                <div class="msg-body">
+                  <p>
+                    Employees may carry over up to
+                    <strong>five unused leave days</strong> into the next
+                    calendar year<button class="cite" type="button" tabindex="-1">1</button>.
+                    Anything beyond five days lapses on 31 March unless a
+                    manager has approved an exception in writing<button
+                      class="cite"
+                      type="button"
+                      tabindex="-1"
+                    >
+                      2
+                    </button>.
+                  </p>
+                </div>
+                <div class="sources">
+                  <div class="eyebrow">2 sources</div>
+                  <div class="sources-list">
+                    <div class="source">
+                      <span class="source-num">1</span>
+                      <span class="grow truncate"
+                        >employee-handbook.pdf
+                        <span class="subtle">&middot; p. 14 &middot; Annual leave</span></span
+                      >
+                      <span class="badge">0.91</span>
+                    </div>
+                    <div class="source">
+                      <span class="source-num">2</span>
+                      <span class="grow truncate"
+                        >leave-policy-2024.docx
+                        <span class="subtle">&middot; p. 3 &middot; Carry-over</span></span
+                      >
+                      <span class="badge">0.84</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="diag">
+                  <span class="diag-chip"><i data-icon="clock" class="icon icon-sm"></i> 740ms</span>
+                  <span class="diag-chip"><i data-icon="layers" class="icon icon-sm"></i> hybrid</span>
+                  <span class="diag-chip"><i data-icon="filter" class="icon icon-sm"></i> reranked</span>
+                  <span class="diag-chip"><i data-icon="gauge" class="icon icon-sm"></i> top 0.91</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------------------ capabilities -->
+    <section class="section" id="capabilities">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Capabilities</span>
+          <h2>Retrieval built like it matters</h2>
+          <p>
+            Naive RAG embeds a question, grabs the nearest few chunks and hopes.
+            Each stage here exists because that approach measurably fails in a
+            specific way.
+          </p>
+        </div>
+
+        <div class="grid-features">
+          <article class="card card-pad card-hover feature">
+            <div class="feature-icon"><i data-icon="layers" class="icon"></i></div>
+            <h4>Hybrid search</h4>
+            <p>
+              BM25 keyword matching runs alongside dense vectors and the two
+              rankings are fused with Reciprocal Rank Fusion. Exact terms —
+              product codes, names, clause numbers — stop getting lost in
+              embedding space.
+            </p>
+          </article>
+
+          <article class="card card-pad card-hover feature">
+            <div class="feature-icon"><i data-icon="filter" class="icon"></i></div>
+            <h4>Cross-encoder reranking</h4>
+            <p>
+              Candidates are re-scored by a reranker that reads the question and
+              passage together, rather than comparing two vectors that were
+              embedded in isolation. The top of the list changes, and it is
+              usually right.
+            </p>
+          </article>
+
+          <article class="card card-pad card-hover feature">
+            <div class="feature-icon"><i data-icon="book" class="icon"></i></div>
+            <h4>Verifiable citations</h4>
+            <p>
+              Answers carry numbered markers tied to the file, page and heading
+              they came from. You can check the claim without trusting the
+              model, which is the whole point of grounding.
+            </p>
+          </article>
+
+          <article class="card card-pad card-hover feature">
+            <div class="feature-icon"><i data-icon="shield" class="icon"></i></div>
+            <h4>Abstention over invention</h4>
+            <p>
+              Retrieved context is graded before generation. Below a relevance
+              threshold the pipeline declines to answer, because a confident
+              wrong answer costs more than an admitted gap.
+            </p>
+          </article>
+
+          <article class="card card-pad card-hover feature">
+            <div class="feature-icon"><i data-icon="search" class="icon"></i></div>
+            <h4>Query understanding</h4>
+            <p>
+              Follow-ups are condensed against the conversation so "what about
+              the second one?" resolves. Multi-query expansion and HyDE widen
+              recall when a question and its answer share no vocabulary.
+            </p>
+          </article>
+
+          <article class="card card-pad card-hover feature">
+            <div class="feature-icon"><i data-icon="gauge" class="icon"></i></div>
+            <h4>Measured, not assumed</h4>
+            <p>
+              An evaluation harness scores retrieval (recall, MRR, nDCG) apart
+              from generation (faithfulness, citation validity), so a change can
+              be shown to help instead of merely feeling better.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------------------------------------------------------- pipeline -->
+    <section class="section" id="pipeline" style="background: var(--bg-elevated); border-block: 1px solid var(--border)">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Under the hood</span>
+          <h2>What happens to a question</h2>
+          <p>
+            Every stage is individually switchable, so each one's contribution
+            can be ablated and measured.
+          </p>
+        </div>
+
+        <div class="pipeline">
+          <div class="stage">
+            <div class="stage-num">1</div>
+            <div>
+              <div class="stage-title">Condense</div>
+              <div class="stage-desc">
+                The question is rewritten standalone against recent turns, so
+                pronouns and follow-ups carry their context into retrieval.
+              </div>
+            </div>
+          </div>
+          <div class="stage">
+            <div class="stage-num">2</div>
+            <div>
+              <div class="stage-title">Cache lookup</div>
+              <div class="stage-desc">
+                A semantic cache answers near-duplicate questions immediately,
+                skipping the embedding and generation spend entirely.
+              </div>
+            </div>
+          </div>
+          <div class="stage">
+            <div class="stage-num">3</div>
+            <div>
+              <div class="stage-title">Expand</div>
+              <div class="stage-desc">
+                Multi-query generation and a hypothetical answer (HyDE) give the
+                retriever several phrasings to match against, not just one.
+              </div>
+            </div>
+          </div>
+          <div class="stage">
+            <div class="stage-num">4</div>
+            <div>
+              <div class="stage-title">Dense retrieval</div>
+              <div class="stage-desc">
+                Each variant is embedded and searched against the vector index,
+                scoped to this assistant's own namespace.
+              </div>
+            </div>
+          </div>
+          <div class="stage">
+            <div class="stage-num">5</div>
+            <div>
+              <div class="stage-title">Sparse retrieval</div>
+              <div class="stage-desc">
+                A BM25 index runs in parallel and contributes candidates that
+                vector search alone misses on exact terminology.
+              </div>
+            </div>
+          </div>
+          <div class="stage">
+            <div class="stage-num">6</div>
+            <div>
+              <div class="stage-title">Fuse</div>
+              <div class="stage-desc">
+                Reciprocal Rank Fusion merges every ranked list into one
+                ordering without needing the scores to be comparable.
+              </div>
+            </div>
+          </div>
+          <div class="stage">
+            <div class="stage-num">7</div>
+            <div>
+              <div class="stage-title">Rerank</div>
+              <div class="stage-desc">
+                A cross-encoder re-scores the shortlist by reading question and
+                passage jointly, then keeps the strongest few.
+              </div>
+            </div>
+          </div>
+          <div class="stage">
+            <div class="stage-num">8</div>
+            <div>
+              <div class="stage-title">Expand to parents</div>
+              <div class="stage-desc">
+                Small chunks retrieve precisely but read poorly. Each hit is
+                swapped for its larger parent section before generation.
+              </div>
+            </div>
+          </div>
+          <div class="stage">
+            <div class="stage-num">9</div>
+            <div>
+              <div class="stage-title">Grade &amp; correct</div>
+              <div class="stage-desc">
+                The context is graded for sufficiency. Weak context triggers a
+                retry with reformulated queries, or an abstention.
+              </div>
+            </div>
+          </div>
+          <div class="stage">
+            <div class="stage-num">10</div>
+            <div>
+              <div class="stage-title">Generate &amp; cite</div>
+              <div class="stage-desc">
+                The answer streams back token by token, constrained to the
+                retrieved context and annotated with source markers.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- -------------------------------------------------------- assistants -->
+    <section class="section" id="assistants">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Try it</span>
+          <h2>Public assistants</h2>
+          <p>
+            Assistants an administrator has made public. No account needed —
+            your conversation stays tied to this browser alone.
+          </p>
+        </div>
+
+        <div id="publicList" class="grid-features">
+          <div class="card card-pad"><div class="skeleton" style="width: 55%"></div></div>
+          <div class="card card-pad"><div class="skeleton" style="width: 70%"></div></div>
+          <div class="card card-pad"><div class="skeleton" style="width: 45%"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------------------------ footer -->
+    <footer class="footer">
+      <div class="container row-between wrap gap-4">
+        <div class="row gap-2">
+          <span class="brand-mark" style="width: 20px; height: 20px; border-radius: 6px">
+            <i data-icon="layers" class="icon" style="width: 11px; height: 11px"></i>
+          </span>
+          <span>RAG Pipeline</span>
+        </div>
+        <div class="row gap-4 wrap">
+          <a class="muted" href="/health">Service health</a>
+          <a class="muted" href="/docs">API reference</a>
+          <a class="muted" href="/login">Sign in</a>
+        </div>
+      </div>
+    </footer>
+
+    <!-- ------------------------------------------- public chat (on demand) -->
+    <div id="chatHost"></div>
+
+    <script src="/static/js/api.js"></script>
+    <script src="/static/js/page-landing.js"></script>
+  </body>
 </html>
